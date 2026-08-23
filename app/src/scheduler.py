@@ -24,6 +24,7 @@ class Schedule:
         '''Clear daily counters at midnight'''
         logging.info("Clear daily counters at midnight")
 
+        ClrAtMidnight.clear_values()
         for key, data in ClrAtMidnight.elm():
             logger_mqtt.debug(f'{key}: {data}')
             data_json = json.dumps(data)

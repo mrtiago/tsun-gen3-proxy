@@ -178,6 +178,35 @@ def test_clr_at_midnight():
 
     i.reg_clr_at_midnight('tsun/inv_1/')
 
+def test_clr_at_midnight_resets_must_incr_value():
+    i = Infos()
+    i.static_init()
+    keys = i.info_defs[Register.DAILY_GENERATION]['name']
+
+    # yesterday's final reading
+    i.set_db_def_value(Register.DAILY_GENERATION, 1.97)
+    assert i.dev_value(Register.DAILY_GENERATION) == 1.97
+
+    # register the instance for the midnight reset, as reg_clr_at_midnight()
+    # does for every device on (re-)connect
+    i.reg_clr_at_midnight('tsun/inv_1/')
+
+    # before the midnight reset, a lower new-day reading must still be
+    # rejected by the must_incr check
+    _, update = i.update_db(keys, True, 0.03)
+    assert update == False
+    assert i.dev_value(Register.DAILY_GENERATION) == 1.97
+
+    # the scheduler calls ClrAtMidnight.clear_values() at midnight, which
+    # must force the real Infos.db entry back to 0 ...
+    ClrAtMidnight.clear_values()
+    assert i.dev_value(Register.DAILY_GENERATION) == 0
+
+    # ... so the same lower new-day reading is now accepted
+    _, update = i.update_db(keys, True, 0.03)
+    assert update == True
+    assert i.dev_value(Register.DAILY_GENERATION) == 0.03
+
 def test_pv_module_config():
     i = Infos()
     # i.set_db_def_value(Register.NO_INPUTS, 2)
