@@ -292,11 +292,15 @@ class Fmt:
 class ClrAtMidnight:
     __clr_at_midnight = [Register.PV1_DAILY_GENERATION, Register.PV2_DAILY_GENERATION, Register.PV3_DAILY_GENERATION, Register.PV4_DAILY_GENERATION, Register.PV5_DAILY_GENERATION, Register.PV6_DAILY_GENERATION, Register.DAILY_GENERATION]   # noqa: E501
     db = {}
+    __instances = {}
 
     @classmethod
-    def add(cls, keys: list, prfx: str, reg: Register) -> None:
+    def add(cls, keys: list, prfx: str, reg: Register, instance=None) -> None:
         if reg not in cls.__clr_at_midnight:
             return
+
+        if instance is not None:
+            cls.__instances[(prfx, tuple(keys))] = (instance, keys)
 
         prfx += f'{keys[0]}'
         db_dict = cls.db
@@ -315,6 +319,14 @@ class ClrAtMidnight:
         for reg, name in cls.db.items():
             yield reg, name
         cls.db = {}
+
+    @classmethod
+    def clear_values(cls) -> None:
+        '''force-write 0 into the real Infos.db of every registered
+        instance, bypassing the must_incr comparison, so a stale
+        prior-day value can't survive the midnight reset'''
+        for instance, keys in cls.__instances.values():
+            instance.update_db(keys, False, 0)
 
 
 class Infos:
@@ -1116,7 +1128,7 @@ class Infos:
                         continue
 
             keys = row['name']
-            ClrAtMidnight.add(keys, prfx, id)
+            ClrAtMidnight.add(keys, prfx, id, self)
 
     def get_db_value(self, id: Register, not_found_result: any = None):
         '''get database value'''
